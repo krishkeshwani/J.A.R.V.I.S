@@ -1,3 +1,4 @@
+from tts import speak as _tts_speak
 from difflib import get_close_matches
 import pyttsx3
 import json
@@ -9,9 +10,8 @@ voices = engine.getProperty('voices')
 engine.setProperty('voice', voices[0].id)
 
 
-def speak(audio):
-    engine.say(audio)
-    engine.runAndWait()
+def speak(audio) -> None:
+    _tts_speak(audio)   # free neural voice (tts.py)
 
 
 def takeCommand():

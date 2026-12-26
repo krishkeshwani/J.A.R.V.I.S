@@ -7,14 +7,16 @@ import os
 import sys
 import smtplib
 from news import speak_news, getNewsUrl
-from OCR import OCR
+try:
+    from OCR import OCR  # optional: needs opencv + pytesseract
+except Exception:
+    OCR = None
 from diction import translate
 from helpers import *
 from youtube import youtube
 from sys import platform
 import os
 import getpass
-import cv2
 
 engine = pyttsx3.init()
 voices = engine.getProperty('voices')
@@ -49,16 +51,77 @@ class Jarvis:
         else:
             speak('Good Evening SIR')
 
-        weather()
+        try:
+            weather()
+        except Exception:
+            pass  # weather API is optional / may be unavailable
         speak('I am JARVIS. Please tell me how can I help you SIR?')
 
     def sendEmail(self, to, content) -> None:
+        from email.mime.text import MIMEText
+        try:
+            from config import EMAIL_ADDRESS, EMAIL_APP_PASSWORD
+        except Exception:
+            raise RuntimeError("Email not configured in config.py")
+
+        if not EMAIL_ADDRESS or "@" not in EMAIL_ADDRESS or \
+                not EMAIL_APP_PASSWORD or EMAIL_APP_PASSWORD.startswith("your-"):
+            raise RuntimeError("Email credentials missing in config.py")
+
+        msg = MIMEText(content)
+        msg['Subject'] = 'Message from JARVIS'
+        msg['From'] = EMAIL_ADDRESS
+        msg['To'] = to
+
         server = smtplib.SMTP('smtp.gmail.com', 587)
         server.ehlo()
         server.starttls()
-        server.login('email', 'password')
-        server.sendmail('email', to, content)
+        server.login(EMAIL_ADDRESS, EMAIL_APP_PASSWORD)
+        server.sendmail(EMAIL_ADDRESS, to, msg.as_string())
         server.close()
+
+    def analyze_stock(self, ticker) -> None:
+        """Ask the TradingAgents desk (dashboard HTTP API) to analyze a ticker,
+        then speak the BUY / HOLD / SELL verdict. Needs the dashboard running."""
+        import time
+        import requests
+        try:
+            from config import TRADINGAGENTS_API
+        except Exception:
+            TRADINGAGENTS_API = "http://localhost:8080"
+        api = TRADINGAGENTS_API.rstrip("/")
+        ticker = (ticker or "").strip().upper().replace(" ", "")
+        if not ticker:
+            speak("I did not catch the ticker, sir.")
+            return
+        try:
+            r = requests.post(
+                f"{api}/api/analyze",
+                json={"ticker": ticker, "analysts": ["market", "fundamentals"], "depth": 1},
+                timeout=30).json()
+        except Exception:
+            speak("Sorry sir, I could not reach the trading desk. Is the dashboard running?")
+            return
+        if r.get("error"):
+            speak("Sorry sir. " + r["error"])
+            return
+        job = r["job_id"]
+        speak(f"Running the analysis for {ticker}. This will take a few minutes, sir.")
+        for _ in range(150):
+            time.sleep(10)
+            try:
+                st = requests.get(f"{api}/api/job/{job}", timeout=30).json()
+            except Exception:
+                continue
+            if st.get("status") == "done":
+                decision = st["result"].get("decision", "no clear decision")
+                speak(f"Analysis complete, sir. My recommendation for {ticker} is {decision}.")
+                print(f"{ticker}: {decision}")
+                return
+            if st.get("status") == "error":
+                speak("The analysis failed, sir.")
+                return
+        speak("The analysis is taking a while, sir. Please check the dashboard.")
 
     def execute_query(self, query):
         # TODO: make this more concise
@@ -217,12 +280,16 @@ class Jarvis:
                 engine.setProperty('voice', voices[1].id)
             speak("Hello Sir, I have switched my voice. How is it?")
 
-        elif 'email to gaurav' in query:
+        elif 'analyze' in query or 'analyse' in query or 'stock' in query:
+            speak('Which stock ticker, sir?')
+            self.analyze_stock(takeCommand())
+
+        elif 'email' in query:
             try:
+                from config import EMAIL_DEFAULT_TO
                 speak('What should I say?')
                 content = takeCommand()
-                to = 'email'
-                self.sendEmail(to, content)
+                self.sendEmail(EMAIL_DEFAULT_TO, content)
                 speak('Email has been sent!')
 
             except Exception as e:
@@ -238,61 +305,9 @@ def wakeUpJARVIS():
                
 
 if __name__ == '__main__':
-    
-    recognizer = cv2.face.LBPHFaceRecognizer_create() # Local Binary Patterns Histograms
-    recognizer.read('./Face-Recognition/trainer/trainer.yml')   #load trained model
-    cascadePath = "./Face-Recognition/haarcascade_frontalface_default.xml"
-    faceCascade = cv2.CascadeClassifier(cascadePath) #initializing haar cascade for object detection approach
-
-    font = cv2.FONT_HERSHEY_SIMPLEX #denotes the font type
-
-
-    id = 2 #number of persons you want to Recognize
-
-
-    names = ['','Gaurav']  #names, leave first empty bcz counter starts from 0
-
-
-    cam = cv2.VideoCapture(0, cv2.CAP_DSHOW) #cv2.CAP_DSHOW to remove warning
-    cam.set(3, 640) # set video FrameWidht
-    cam.set(4, 480) # set video FrameHeight
-
-    # Define min window size to be recognized as a face
-    minW = 0.1*cam.get(3)
-    minH = 0.1*cam.get(4)
-
-    # flag = True
-
-    while True:
-
-        ret, img =cam.read() #read the frames using the above created object
-
-        converted_image = cv2.cvtColor(img,cv2.COLOR_BGR2GRAY)  #The function converts an input image from one color space to another
-
-        faces = faceCascade.detectMultiScale( 
-            converted_image,
-            scaleFactor = 1.2,
-            minNeighbors = 5,
-            minSize = (int(minW), int(minH)),
-        )
-
-        for(x,y,w,h) in faces:
-
-            cv2.rectangle(img, (x,y), (x+w,y+h), (0,255,0), 2) #used to draw a rectangle on any image
-
-            id, accuracy = recognizer.predict(converted_image[y:y+h,x:x+w]) #to predict on every single image
-
-            # Check if accuracy is less them 100 ==> "0" is perfect match 
-            if (accuracy < 100):
-                
-                # Do a bit of cleanup
-                speak("Optical Face Recognition Done. Welcome")
-                cam.release()
-                cv2.destroyAllWindows()
-                wakeUpJARVIS()
-            else:
-                speak("Optical Face Recognition Failed")
-                break;
+    # Face-recognition login gate has been bypassed; JARVIS starts directly
+    # in voice-command mode. (Original webcam/face logic removed intentionally.)
+    wakeUpJARVIS()
 
 
     

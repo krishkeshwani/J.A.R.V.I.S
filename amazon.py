@@ -1,3 +1,4 @@
+from tts import speak as _tts_speak
 import requests
 from bs4 import BeautifulSoup
 import pyttsx3
@@ -8,9 +9,8 @@ voices = engine.getProperty('voices')
 engine.setProperty('voice', voices[0].id)
 
 
-def speak(audio):
-    engine.say(audio)
-    engine.runAndWait()
+def speak(audio) -> None:
+    _tts_speak(audio)   # free neural voice (tts.py)
 
 
 def send_email():

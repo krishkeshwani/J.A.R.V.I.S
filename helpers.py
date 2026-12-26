@@ -1,3 +1,4 @@
+from tts import speak as _tts_speak
 import pyttsx3
 import pyautogui
 import psutil
@@ -16,8 +17,7 @@ g = geocoder.ip('me')
 data = json.load(open('data.json'))
 
 def speak(audio) -> None:
-        engine.say(audio)
-        engine.runAndWait()
+    _tts_speak(audio)   # free neural voice (tts.py)
 
 def screenshot() -> None:
     img = pyautogui.screenshot()

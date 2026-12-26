@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.A.R.V.I.S</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{
+  --c:#22e4ff; --c2:#0fb6d6; --dim:#0b6f84; --faint:rgba(34,228,255,.12); --line:rgba(34,228,255,.45);
+  --bg:#01070b; --red:#ff3b4e; --green:#33ffb1; --amber:#ffc44d; --txt:#bff6ff;
+  --glow:0 0 6px rgba(34,228,255,.9),0 0 18px rgba(34,228,255,.45);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);overflow:hidden;color:var(--txt);font-family:Rajdhani,sans-serif}
+body{display:flex;align-items:center;justify-content:center}
+#bgfx{position:fixed;inset:0;background:
+  radial-gradient(ellipse at 50% 42%,rgba(20,120,150,.28),transparent 55%),
+  radial-gradient(ellipse at 50% 120%,rgba(10,80,110,.35),transparent 60%),#01070b}
+#bgfx:after{content:"";position:absolute;inset:0;background:
+  linear-gradient(rgba(34,228,255,.045) 1px,transparent 1px) 0 0/40px 40px,
+  linear-gradient(90deg,rgba(34,228,255,.045) 1px,transparent 1px) 0 0/40px 40px;
+  mask-image:radial-gradient(ellipse at center,#000 30%,transparent 80%)}
+#scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);mix-blend-mode:multiply;z-index:50}
+canvas#dust{position:fixed;inset:0;pointer-events:none}
+#stage{position:relative;width:1600px;height:900px;transform-origin:center center;flex:none}
+.panel{position:absolute;border:1px solid var(--line);background:linear-gradient(180deg,rgba(6,40,52,.55),rgba(2,14,20,.55));
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+  box-shadow:inset 0 0 30px rgba(34,228,255,.08)}
+.panel:before{content:"";position:absolute;left:0;top:0;width:60px;height:3px;background:var(--c);box-shadow:var(--glow)}
+.panel:after{content:"";position:absolute;right:0;bottom:0;width:40px;height:3px;background:var(--c);opacity:.7}
+.ttl{font-family:Orbitron;font-size:11px;letter-spacing:3px;color:var(--c);text-shadow:var(--glow);padding:8px 14px 4px;display:flex;justify-content:space-between;align-items:center}
+.ttl small{font-family:'Share Tech Mono';letter-spacing:1px;font-size:11px;color:var(--c2);text-shadow:none}
+.mono{font-family:'Share Tech Mono',monospace}
+.glow{color:var(--c);text-shadow:var(--glow)}
+.row{display:flex;justify-content:space-between;align-items:center}
+.bar{height:6px;background:rgba(34,228,255,.12);position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--dim),var(--c));box-shadow:var(--glow);transition:width .8s}
+svg .trk{stroke:rgba(34,228,255,.14)}
+svg .arc{stroke:var(--c);filter:drop-shadow(0 0 4px var(--c));transition:stroke-dashoffset 1s ease}
+.up{color:var(--green)} .dn{color:var(--red)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+/* ---- left ---- */
+#date{left:20px;top:20px;width:340px;height:170px}
+#date .ring{position:absolute;left:14px;top:14px;width:142px;height:142px}
+#date .ring .m{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#date .ring .m b{font-family:Orbitron;font-size:52px;font-weight:600;line-height:1}
+#date .ring .m span{font-family:Orbitron;font-size:13px;letter-spacing:4px;color:var(--c2)}
+#date .side{position:absolute;left:170px;top:22px;right:14px}
+#clock{font-family:Orbitron;font-size:38px;font-weight:600}
+#clock sup{font-size:15px;color:var(--c2);margin-left:4px}
+#power{left:20px;top:200px;width:340px;height:140px}
+#cpu{left:20px;top:350px;width:340px;height:150px}
+#net{left:20px;top:510px;width:340px;height:290px}
+.cores{display:grid;grid-template-columns:repeat(16,1fr);grid-template-rows:56px;gap:5px;height:56px;align-items:end;padding:0 14px}
+.cores i{display:block;background:linear-gradient(0deg,var(--dim),var(--c));box-shadow:var(--glow);transition:height .8s;min-height:2px}
+canvas.graph{display:block}
+
+/* ---- center ---- */
+#title{position:absolute;left:500px;top:16px;width:600px;text-align:center}
+#title h1{font-family:Orbitron;font-weight:800;font-size:30px;letter-spacing:14px;color:var(--c);text-shadow:var(--glow)}
+#title p{font-family:Orbitron;font-size:9.5px;letter-spacing:5px;color:var(--c2);margin-top:4px}
+#title .tick{height:2px;margin:8px auto 0;width:420px;background:linear-gradient(90deg,transparent,var(--c),transparent)}
+#core{position:absolute;left:590px;top:110px;width:420px;height:420px;cursor:pointer}
+#core svg{position:absolute;inset:0;overflow:visible}
+.spin{transform-origin:210px 210px;animation:rot linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.rev{animation-direction:reverse}
+#coreglow{position:absolute;left:150px;top:150px;width:120px;height:120px;border-radius:50%;
+  background:radial-gradient(circle,#eaffff 0,#7ff3ff 18%,rgba(34,228,255,.55) 40%,rgba(34,228,255,0) 70%);
+  box-shadow:0 0 60px 20px rgba(34,228,255,.35);transition:transform .08s}
+#corelabel{position:absolute;left:0;right:0;top:300px;text-align:center;font-family:Orbitron;font-size:10px;letter-spacing:4px;color:var(--c2)}
+#core.listening #coreglow{animation:pulse .9s ease-in-out infinite}
+#core.listening .r1{stroke:var(--green)!important}
+#core.thinking .spin{animation-duration:2.5s!important}
+@keyframes pulse{50%{transform:scale(1.25);filter:hue-rotate(40deg)}}
+.menu{position:absolute;display:flex;flex-direction:column;gap:9px}
+.menu button{font-family:Rajdhani;font-weight:600;font-size:15px;letter-spacing:1px;color:var(--txt);display:flex;align-items:center;gap:8px;
+  padding:3px 10px;border:1px solid transparent;transition:.15s;white-space:nowrap}
+.menu button:hover{border-color:var(--line);background:var(--faint);color:var(--c);text-shadow:var(--glow)}
+.menu button .dot{width:9px;height:9px;border-radius:50%;border:2px solid var(--c);box-shadow:var(--glow);flex:none}
+.menu.l{left:400px;top:170px;align-items:flex-end}
+.menu.r{left:1045px;top:170px;align-items:flex-start}
+#links{position:absolute;inset:0;pointer-events:none}
+#chat{left:400px;top:560px;width:800px;height:194px}
+#log{position:absolute;left:14px;right:14px;top:30px;bottom:8px;overflow-y:auto;font-size:16px;line-height:1.35;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
+#log .msg{margin:3px 0;white-space:pre-wrap;word-break:break-word}
+#log .user{color:#fff}
+#log .user:before{content:"YOU › ";font-family:Orbitron;font-size:10px;color:var(--amber);letter-spacing:2px}
+#log .jarvis{color:var(--txt)}
+#log .jarvis:before{content:"JARVIS › ";font-family:Orbitron;font-size:10px;color:var(--c);letter-spacing:2px;text-shadow:var(--glow)}
+#log .system{color:var(--c2);font-family:'Share Tech Mono';font-size:13px}
+#log .system:before{content:"» "}
+#log .mono-out{font-family:'Share Tech Mono';font-size:13px;color:#9ff0ff}
+#bar{position:absolute;left:400px;top:762px;width:800px;height:42px;display:flex;gap:8px}
+#bar input{flex:1;background:rgba(2,20,28,.75);border:1px solid var(--line);color:#fff;font:500 17px Rajdhani;padding:0 16px;outline:none;letter-spacing:.5px}
+#bar input:focus{border-color:var(--c);box-shadow:var(--glow)}
+#bar button{width:46px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:rgba(2,20,28,.75)}
+#bar button:hover,#bar button.on{border-color:var(--c);box-shadow:var(--glow)}
+#bar svg{width:22px;height:22px;stroke:var(--c);fill:none;stroke-width:1.8}
+#interim{position:absolute;left:400px;top:536px;width:800px;text-align:center;font-family:'Share Tech Mono';color:var(--green);font-size:14px;height:18px}
+
+/* ---- right ---- */
+#weather{left:1240px;top:20px;width:340px;height:170px}
+#weather .ring{position:absolute;left:14px;top:14px;width:142px;height:142px}
+#weather .ring .m{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#weather .ring b{font-family:Orbitron;font-size:44px;font-weight:600}
+#weather .side{position:absolute;left:170px;top:20px;right:14px;font-size:15px}
+#markets{left:1240px;top:200px;width:340px;height:270px}
+#news{left:1240px;top:480px;width:340px;height:170px}
+#mail{left:1240px;top:660px;width:340px;height:140px}
+.list{padding:2px 14px;font-size:14.5px}
+.list div{padding:3px 0;border-bottom:1px dashed rgba(34,228,255,.13);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q{display:grid;grid-template-columns:58px 1fr 76px 64px;align-items:center;gap:6px;padding:3px 14px;font-size:15px}
+.q b{font-family:Orbitron;font-size:12px;letter-spacing:1px}
+.q canvas{width:100%;height:22px}
+
+/* ---- dock ---- */
+#dock{position:absolute;left:300px;top:812px;width:1000px;height:82px;display:flex;justify-content:center;gap:14px;align-items:flex-end}
+#dock button{width:82px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;letter-spacing:1px;color:var(--c2);transition:transform .15s}
+#dock button:hover{transform:translateY(-6px);color:var(--c);text-shadow:var(--glow)}
+#dock .ic{width:50px;height:50px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(34,228,255,.18),rgba(2,14,20,.6));
+  clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+#dock button:hover .ic{box-shadow:inset 0 0 18px rgba(34,228,255,.5)}
+#dock svg{width:28px;height:28px;stroke:var(--c);fill:none;stroke-width:1.6;filter:drop-shadow(0 0 3px var(--c))}
+#hud-corners{position:absolute;inset:0;pointer-events:none}
+.flag{font-family:'Share Tech Mono';font-size:12px;padding:1px 6px;border:1px solid currentColor}
+#toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);font-family:'Share Tech Mono';font-size:13px;color:var(--amber)}
+</style>
+</head>
+<body>
+<div id="bgfx"></div><canvas id="dust"></canvas><div id="scan"></div>
+<div id="stage">
+
+  <!-- LEFT -->
+  <section class="panel" id="date">
+    <div class="ring">
+      <svg viewBox="0 0 142 142" width="142" height="142">
+        <circle cx="71" cy="71" r="62" fill="none" class="trk" stroke-width="8"/>
+        <circle id="dayArc" cx="71" cy="71" r="62" fill="none" class="arc" stroke-width="8" stroke-dasharray="389.6" stroke-dashoffset="389.6" transform="rotate(-90 71 71)"/>
+        <circle cx="71" cy="71" r="50" fill="none" stroke="rgba(34,228,255,.35)" stroke-width="1" stroke-dasharray="2 4"/>
+      </svg>
+      <div class="m"><span id="mon">---</span><b class="glow" id="day">--</b><span id="yr" class="mono" style="letter-spacing:2px;font-size:11px"></span></div>
+    </div>
+    <div class="side">
+      <div id="wday" style="font-family:Orbitron;font-size:13px;letter-spacing:4px;color:var(--c2)">---</div>
+      <div id="clock" class="glow">--:--<sup id="sec">--</sup></div>
+      <div class="mono" style="font-size:12px;color:var(--c2);margin-top:6px">UPTIME <span id="uptime" style="color:var(--txt)">--</span></div>
+      <div class="mono" style="font-size:12px;color:var(--c2);margin-top:4px">NYSE <span id="nyse" class="flag">--</span></div>
+      <div class="mono" style="font-size:12px;color:var(--c2);margin-top:6px">DESK <span id="desk" class="flag">--</span></div>
+    </div>
+  </section>
+
+  <section class="panel" id="power">
+    <div class="ttl">POWER · STORAGE <small id="procs"></small></div>
+    <div style="display:flex;gap:16px;padding:2px 14px;align-items:center">
+      <div style="position:relative;width:88px;height:88px;flex:none">
+        <svg viewBox="0 0 88 88" width="88" height="88"><circle cx="44" cy="44" r="38" fill="none" class="trk" stroke-width="7"/>
+          <circle id="batArc" cx="44" cy="44" r="38" fill="none" class="arc" stroke-width="7" stroke-dasharray="238.8" stroke-dashoffset="238.8" transform="rotate(-90 44 44)"/></svg>
+        <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+          <b id="bat" class="glow" style="font-family:Orbitron;font-size:19px">--</b><span id="plug" class="mono" style="font-size:10px;color:var(--c2)">ENERGY</span></div>
+      </div>
+      <div style="flex:1;font-size:15px">
+        <div class="row"><span>LOCAL DISK</span><span class="mono glow" id="diskp">--%</span></div>
+        <div class="bar" style="margin:4px 0 8px"><i id="diskb" style="width:0"></i></div>
+        <div class="row mono" style="font-size:13px;color:var(--c2)"><span>FREE</span><span id="diskf">--</span></div>
+        <div class="row mono" style="font-size:13px;color:var(--c2)"><span>TOTAL</span><span id="diskt">--</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="cpu">
+    <div class="ttl">PROCESSOR <small id="cpup">CPU --%</small></div>
+    <div class="cores" id="cores"></div>
+    <div style="padding:10px 14px 0">
+      <div class="row" style="font-size:14px"><span>MEMORY</span><span class="mono glow" id="ramp">--%</span></div>
+      <div class="bar" style="margin-top:4px"><i id="ramb" style="width:0"></i></div>
+    </div>
+  </section>
+
+  <section class="panel" id="net">
+    <div class="ttl">NETWORK <small>LIVE TRAFFIC</small></div>
+    <div style="display:flex;justify-content:space-around;padding:4px 14px 6px">
+      <div style="text-align:center"><div class="mono" style="font-size:11px;color:var(--c2)">▼ DOWNLOAD</div><div class="glow mono" style="font-size:20px" id="down">--</div></div>
+      <div style="text-align:center"><div class="mono" style="font-size:11px;color:var(--c2)">▲ UPLOAD</div><div class="glow mono" style="font-size:20px;color:var(--amber);text-shadow:0 0 8px rgba(255,196,77,.6)" id="up">--</div></div>
+    </div>
+    <canvas class="graph" id="netg" width="312" height="190" style="margin:0 14px"></canvas>
+  </section>
+
+  <!-- CENTER -->
+  <div id="title"><h1>J.A.R.V.I.S</h1><p>JUST A RATHER VERY INTELLIGENT SYSTEM</p><div class="tick"></div></div>
+  <div id="toast"></div>
+  <svg id="links" viewBox="0 0 1600 900"></svg>
+
+  <div class="menu l" id="menuL">
+    <button data-ask="news"><span>Headlines</span><span class="dot"></span></button>
+    <button data-ask="check my email"><span>Inbox</span><span class="dot"></span></button>
+    <button data-ask="/scan"><span>Market scan</span><span class="dot"></span></button>
+    <button data-ask="/news"><span>Watchlist news</span><span class="dot"></span></button>
+    <button data-ask="/clock"><span>Market clock</span><span class="dot"></span></button>
+    <button data-ask="/pelosi"><span>Congress trades</span><span class="dot"></span></button>
+    <button data-ask="/alerts"><span>Price alerts</span><span class="dot"></span></button>
+    <button data-ask="system status"><span>Diagnostics</span><span class="dot"></span></button>
+    <button data-ask="/help"><span>Commands</span><span class="dot"></span></button>
+  </div>
+  <div class="menu r" id="menuR">
+    <button data-open="youtube"><span class="dot"></span><span>YouTube</span></button>
+    <button data-open="gmail"><span class="dot"></span><span>Gmail</span></button>
+    <button data-open="tradingview"><span class="dot"></span><span>TradingView</span></button>
+    <button data-open="linkedin"><span class="dot"></span><span>LinkedIn</span></button>
+    <button data-open="github"><span class="dot"></span><span>GitHub</span></button>
+    <button data-open="telegram"><span class="dot"></span><span>Telegram</span></button>
+    <button data-open="claude"><span class="dot"></span><span>Claude</span></button>
+    <button data-open="calendar"><span class="dot"></span><span>Calendar</span></button>
+    <button data-open="spotify"><span class="dot"></span><span>Spotify</span></button>
+  </div>
+
+  <div id="core" title="Click or press Space to talk">
+    <svg viewBox="0 0 420 420" width="420" height="420">
+      <defs>
+        <radialGradient id="rg"><stop offset="0" stop-color="#22e4ff" stop-opacity=".25"/><stop offset="1" stop-color="#22e4ff" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="210" cy="210" r="205" fill="url(#rg)"/>
+      <g class="spin" style="animation-duration:60s"><circle cx="210" cy="210" r="200" fill="none" stroke="rgba(34,228,255,.5)" stroke-width="1" stroke-dasharray="1 7"/></g>
+      <g class="spin rev" style="animation-duration:40s">
+        <circle cx="210" cy="210" r="186" fill="none" stroke="rgba(34,228,255,.25)" stroke-width="10" stroke-dasharray="60 20 10 20"/>
+        <path d="M210 24 A186 186 0 0 1 340 77" fill="none" stroke="#ff3b4e" stroke-width="10" opacity=".75"/>
+      </g>
+      <g class="spin" style="animation-duration:25s">
+        <circle class="r1" cx="210" cy="210" r="164" fill="none" stroke="#22e4ff" stroke-width="2" stroke-dasharray="180 40 30 40" style="filter:drop-shadow(0 0 4px #22e4ff)"/>
+      </g>
+      <g id="ticks"></g>
+      <g class="spin rev" style="animation-duration:18s">
+        <circle cx="210" cy="210" r="128" fill="none" stroke="rgba(34,228,255,.6)" stroke-width="14" stroke-dasharray="4 6"/>
+      </g>
+      <g class="spin" style="animation-duration:12s">
+        <circle cx="210" cy="210" r="106" fill="none" stroke="#22e4ff" stroke-width="3" stroke-dasharray="120 30 40 30 60 30" style="filter:drop-shadow(0 0 5px #22e4ff)"/>
+      </g>
+      <g class="spin rev" style="animation-duration:8s">
+        <circle cx="210" cy="210" r="88" fill="none" stroke="rgba(34,228,255,.4)" stroke-width="1.5" stroke-dasharray="10 5"/>
+      </g>
+      <circle cx="210" cy="210" r="74" fill="none" stroke="#22e4ff" stroke-width="1" opacity=".7"/>
+      <g id="eq"></g>
+    </svg>
+    <div id="coreglow"></div>
+    <div id="corelabel">STANDBY</div>
+  </div>
+
+  <div id="interim"></div>
+  <section class="panel" id="chat"><div class="ttl">COMMUNICATION LOG <small id="voiceState">VOICE: ANDREW</small></div><div id="log"></div></section>
+  <form id="bar" autocomplete="off">
+    <input id="q" placeholder="Press SPACE (or F2) to talk, again to send  ·  or type: news · analyze NVDA · /daytrade TSLA">
+    <button type="button" id="mic" title="Talk (Space)"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button type="button" id="mute" title="Voice replies on/off"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
+    <button type="submit" title="Send"><svg viewBox="0 0 24 24"><path d="M3 12l18-8-7 18-3-7z"/></svg></button>
+  </form>
+
+  <!-- RIGHT -->
+  <section class="panel" id="weather">
+    <div class="ring">
+      <svg viewBox="0 0 142 142" width="142" height="142">
+        <circle cx="71" cy="71" r="62" fill="none" class="trk" stroke-width="8"/>
+        <circle id="tArc" cx="71" cy="71" r="62" fill="none" class="arc" stroke-width="8" stroke-dasharray="389.6" stroke-dashoffset="389.6" transform="rotate(135 71 71)"/>
+      </svg>
+      <div class="m"><b class="glow" id="temp">--°</b><span class="mono" style="font-size:11px;color:var(--c2)" id="feels">FEELS --</span></div>
+    </div>
+    <div class="side">
+      <div style="font-family:Orbitron;font-size:13px;letter-spacing:3px;color:var(--c)" id="city">WEATHER</div>
+      <div id="wdesc" style="font-size:17px;margin:4px 0 8px">--</div>
+      <div class="mono" style="font-size:12px;color:var(--c2)">HUMIDITY <span id="hum" style="color:var(--txt)">--</span> · WIND <span id="wind" style="color:var(--txt)">--</span></div>
+      <div id="fc" class="mono" style="font-size:12px;color:var(--c2);margin-top:8px;line-height:1.5"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="markets"><div class="ttl">MARKET WATCH <small id="mstat">--</small></div><div id="qs"></div></section>
+  <section class="panel" id="news"><div class="ttl">WORLD NEWS <small>GOOGLE NEWS</small></div><div class="list" id="nl"></div></section>
+  <section class="panel" id="mail"><div class="ttl">COMMUNICATIONS <small id="unread">-- UNREAD</small></div><div class="list" id="ml"></div></section>
+
+  <!-- DOCK -->
+  <nav id="dock">
+    <button data-act="desk"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8"/><circle cx="19" cy="6" r="1.5"/></svg></span>DESK</button>
+    <button data-open="google"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span>BROWSER</button>
+    <button data-open="youtube"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg></span>VIDEO</button>
+    <button data-open="gmail"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 6l9 7 9-7"/></svg></span>MAIL</button>
+    <button data-open="vs code"><span class="ic"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></span>CODE</button>
+    <button data-open="files"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/></svg></span>FILES</button>
+    <button data-open="terminal"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M7 9l3 3-3 3M12 15h5"/></svg></span>TERMINAL</button>
+    <button data-open="telegram"><span class="ic"><svg viewBox="0 0 24 24"><path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/><path d="M9 13l8-6"/></svg></span>TELEGRAM</button>
+    <button data-open="task manager"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></span>SYSTEM</button>
+    <button data-act="fullscreen"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span>FULL</button>
+  </nav>
+</div>
+
+<script>
+const $=s=>document.querySelector(s), stage=$('#stage');
+/* ---------- scale the 1600x900 stage to the window ---------- */
+function fit(){const s=Math.min(innerWidth/1600,innerHeight/900);stage.style.transform=`scale(${s})`}
+addEventListener('resize',fit);fit();
+
+/* ---------- ambient dust ---------- */
+(()=>{const c=$('#dust'),x=c.getContext('2d');let P=[];
+ function rs(){c.width=innerWidth;c.height=innerHeight;P=Array.from({length:70},()=>({x:Math.random()*c.width,y:Math.random()*c.height,v:.15+Math.random()*.4,r:Math.random()*1.6}))}
+ rs();addEventListener('resize',rs);
+ (function f(){x.clearRect(0,0,c.width,c.height);x.fillStyle='rgba(34,228,255,.5)';
+  for(const p of P){p.y-=p.v;if(p.y<0){p.y=c.height;p.x=Math.random()*c.width}x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill()}
+  requestAnimationFrame(f)})()})();
+
+/* ---------- reactor ticks + equalizer ---------- */
+(()=>{let t='',e='';for(let i=0;i<120;i++){const a=i*3*Math.PI/180,r1=146,r2=i%10?152:158;
+ t+=`<line x1="${210+r1*Math.cos(a)}" y1="${210+r1*Math.sin(a)}" x2="${210+r2*Math.cos(a)}" y2="${210+r2*Math.sin(a)}" stroke="rgba(34,228,255,${i%10?.45:.9})" stroke-width="${i%10?1:2}"/>`}
+ $('#ticks').innerHTML=t;
+ for(let i=0;i<64;i++){e+=`<line data-a="${i*5.625}" stroke="#22e4ff" stroke-width="2.4" opacity=".85"/>`}
+ $('#eq').innerHTML=e;})();
+const eqLines=[...document.querySelectorAll('#eq line')];
+function drawEq(vals){eqLines.forEach((l,i)=>{const a=(+l.dataset.a-90)*Math.PI/180,v=vals?vals[i]:0,r1=76,r2=78+v*26;
+ l.setAttribute('x1',210+r1*Math.cos(a));l.setAttribute('y1',210+r1*Math.sin(a));l.setAttribute('x2',210+r2*Math.cos(a));l.setAttribute('y2',210+r2*Math.sin(a))})}
+drawEq();
+
+/* ---------- connector lines from menus to the core ---------- */
+function links(){const svg=$('#links');let h='';const cx=800,cy=320,R=205;
+ const sr=stage.getBoundingClientRect(),k=sr.width/1600;
+ document.querySelectorAll('.menu').forEach(m=>{const left=m.classList.contains('l');
+  m.querySelectorAll('.dot').forEach(d=>{const b=d.getBoundingClientRect();
+   const x=(b.left+b.width/2-sr.left)/k,y=(b.top+b.height/2-sr.top)/k;
+   const ang=Math.atan2(y-cy,x-cx),ex=cx+R*Math.cos(ang),ey=cy+R*Math.sin(ang);const mx=left?x+28:x-28;
+   h+=`<polyline points="${x},${y} ${mx},${y} ${ex},${ey}" fill="none" stroke="rgba(34,228,255,.35)" stroke-width="1"/><circle cx="${ex}" cy="${ey}" r="2.2" fill="#22e4ff"/>`})});
+ svg.innerHTML=h}
+setTimeout(links,300);addEventListener('resize',()=>setTimeout(links,100));
+
+/* ---------- helpers ---------- */
+const ring=(el,len,pct)=>{el.style.strokeDashoffset=len*(1-Math.max(0,Math.min(1,pct)))};
+const fmtK=k=>k>1024?(k/1024).toFixed(1)+' MB/s':k.toFixed(0)+' KB/s';
+const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function toast(t){$('#toast').textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').textContent='',4000)}
+async function J(u,o){const r=await fetch(u,o);return r.json()}
+
+/* ---------- clock ---------- */
+const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'],DAY=['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
+function tick(){const d=new Date();$('#mon').textContent=MON[d.getMonth()];$('#day').textContent=d.getDate();$('#yr').textContent=d.getFullYear();
+ $('#wday').textContent=DAY[d.getDay()];
+ $('#clock').firstChild.nodeValue=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+ $('#sec').textContent=String(d.getSeconds()).padStart(2,'0');
+ const dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();ring($('#dayArc'),389.6,d.getDate()/dim)}
+setInterval(tick,1000);tick();
+
+/* ---------- system status ---------- */
+const netHist=Array(60).fill([0,0]);
+function drawNet(){const c=$('#netg'),x=c.getContext('2d'),W=c.width,H=c.height;x.clearRect(0,0,W,H);
+ x.strokeStyle='rgba(34,228,255,.1)';for(let i=0;i<=6;i++){x.beginPath();x.moveTo(0,i*H/6);x.lineTo(W,i*H/6);x.stroke()}
+ const mx=Math.max(50,...netHist.map(v=>Math.max(v[0],v[1])));
+ [[0,'#22e4ff','rgba(34,228,255,.18)'],[1,'#ffc44d','rgba(255,196,77,.12)']].forEach(([k,s,f])=>{
+  x.beginPath();netHist.forEach((v,i)=>{const px=i*W/(netHist.length-1),py=H-4-(v[k]/mx)*(H-12);i?x.lineTo(px,py):x.moveTo(px,py)});
+  x.strokeStyle=s;x.lineWidth=1.6;x.shadowColor=s;x.shadowBlur=6;x.stroke();x.shadowBlur=0;x.lineTo(W,H);x.lineTo(0,H);x.fillStyle=f;x.fill()});
+ x.fillStyle='rgba(191,246,255,.55)';x.font='11px Share Tech Mono';x.fillText('PEAK '+fmtK(mx),6,13)}
+async function status(){try{const d=await J('/api/status'),s=d.system;
+ $('#cpup').textContent='CPU '+s.cpu.toFixed(0)+'%';
+ $('#cores').innerHTML=s.cores.map(v=>`<i style="height:${Math.max(4,v)}%"></i>`).join('');
+ $('#ramp').textContent=s.ram.toFixed(0)+'%';$('#ramb').style.width=s.ram+'%';
+ $('#diskp').textContent=s.disk.toFixed(0)+'%';$('#diskb').style.width=s.disk+'%';
+ $('#diskf').textContent=s.disk_free_gb+' GB';$('#diskt').textContent=s.disk_total_gb+' GB';
+ $('#bat').textContent=s.battery==null?'AC':s.battery+'%';$('#plug').textContent=s.battery==null?'MAINS':(s.plugged?'CHARGING':'BATTERY');
+ ring($('#batArc'),238.8,(s.battery??100)/100);
+ $('#procs').textContent=s.procs+' PROCS';
+ const u=s.uptime_s;$('#uptime').textContent=`${Math.floor(u/86400)}d ${Math.floor(u%86400/3600)}h ${Math.floor(u%3600/60)}m`;
+ $('#down').textContent=fmtK(s.down_kbs);$('#up').textContent=fmtK(s.up_kbs);
+ netHist.push([s.down_kbs,s.up_kbs]);netHist.shift();drawNet();
+ const m=d.market,n=$('#nyse');n.textContent=m.open?'OPEN':'CLOSED';n.style.color=m.open?'var(--green)':'var(--red)';
+ $('#mstat').textContent=m.open?'NYSE OPEN':'NYSE CLOSED';
+ const k=$('#desk');k.textContent=d.dashboard?'ONLINE':'OFFLINE';k.style.color=d.dashboard?'var(--green)':'var(--red)';
+}catch(e){}}
+setInterval(status,2000);status();
+
+/* ---------- panels ---------- */
+function spark(c,arr,up){const x=c.getContext('2d'),W=c.width=c.clientWidth*2,H=c.height=44;x.clearRect(0,0,W,H);if(arr.length<2)return;
+ const mn=Math.min(...arr),mx=Math.max(...arr),col=up?'#33ffb1':'#ff3b4e';x.beginPath();
+ arr.forEach((v,i)=>{const px=i*W/(arr.length-1),py=H-3-((v-mn)/((mx-mn)||1))*(H-6);i?x.lineTo(px,py):x.moveTo(px,py)});
+ x.strokeStyle=col;x.lineWidth=2;x.shadowColor=col;x.shadowBlur=6;x.stroke()}
+async function panels(only){try{const d=await J('/api/panels'+(only?'?only='+only:''));
+ if(d.weather&&!d.weather.error){const w=d.weather;$('#temp').textContent=w.temp_c+'°';$('#feels').textContent='FEELS '+w.feels_c+'°C';
+  $('#city').textContent=(w.city||'WEATHER').toUpperCase();$('#wdesc').textContent=w.desc;$('#hum').textContent=w.humidity+'%';$('#wind').textContent=w.wind_kmh+' km/h';
+  $('#fc').innerHTML=w.days.map(x=>`<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${DAY[new Date(x.date+'T12:00').getDay()].slice(0,3)} ${x.min}°/${x.max}° ${esc(x.desc.trim())}</div>`).join('');
+  ring($('#tArc'),389.6*.75,(+w.temp_c+20)/60)}
+ if(d.quotes){$('#qs').innerHTML=d.quotes.map((q,i)=>`<div class="q"><b>${q.sym}</b><canvas id="sp${i}"></canvas><span class="mono" style="text-align:right">${q.last==null?'--':q.last.toFixed(2)}</span><span class="mono ${q.chg>=0?'up':'dn'}" style="text-align:right">${q.chg==null?'':(q.chg>=0?'+':'')+q.chg+'%'}</span></div>`).join('');
+  d.quotes.forEach((q,i)=>spark($('#sp'+i),q.spark,(q.chg||0)>=0))}
+ if(d.news&&Array.isArray(d.news))$('#nl').innerHTML=d.news.slice(0,6).map(h=>`<div title="${esc(h)}">› ${esc(h.replace(/ - [^-]+$/,''))}</div>`).join('');
+ if(d.gmail){if(d.gmail.error){$('#unread').textContent='OFFLINE';$('#ml').innerHTML=`<div>${esc(d.gmail.error)}</div>`}
+  else{$('#unread').textContent=d.gmail.unread.toLocaleString()+' UNREAD';$('#ml').innerHTML=d.gmail.latest.slice(0,4).map(m=>`<div><span class="glow">${esc(m.from)}</span> · ${esc(m.subject)}</div>`).join('')}}
+}catch(e){}}
+const loadAll=()=>['weather','quotes','news','gmail'].forEach(k=>panels(k));
+loadAll();setInterval(()=>panels('quotes'),60000);setInterval(loadAll,300000);
+
+/* ---------- conversation feed ---------- */
+let last=0,muted=localStorage.getItem('jarvis-muted')==='1';
+function addMsg(m){const div=document.createElement('div');div.className='msg '+m.role;
+ if(m.role==='jarvis'&&!m.speak&&/\n/.test(m.text))div.classList.add('mono-out');
+ div.textContent=m.text;$('#log').appendChild(div);$('#log').scrollTop=1e9;
+ if(m.role==='jarvis'){setCore('');if(m.speak)say(m.text)}}
+async function poll(){try{const f=await J('/api/feed?after='+last);for(const m of f){last=m.id;addMsg(m)}}catch(e){}setTimeout(poll,350)}
+poll();
+async function ask(t){t=t.trim();if(!t)return;setCore('thinking');await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})})}
+$('#bar').onsubmit=e=>{e.preventDefault();ask($('#q').value);$('#q').value=''};
+document.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>ask(b.dataset.ask));
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>fetch('/api/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:b.dataset.open})}));
+document.querySelector('[data-act=desk]').onclick=async()=>{await fetch('/api/launch-desk',{method:'POST'});setTimeout(()=>window.open('http://localhost:8080','_blank'),4000)};
+document.querySelector('[data-act=fullscreen]').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+
+/* ---------- core state ---------- */
+function setCore(s){const c=$('#core');c.classList.remove('listening','thinking','speaking');if(s)c.classList.add(s);
+ $('#corelabel').textContent={listening:'LISTENING',thinking:'PROCESSING',speaking:'SPEAKING'}[s]||'STANDBY'}
+
+/* ---------- voice out (edge-tts / VoiceStudio via server) ---------- */
+const queue=[];let speaking=false,actx,analyser,cur;
+function updMute(){$('#waves').style.display=muted?'none':'';$('#mute').classList.toggle('on',!muted);$('#voiceState').textContent=muted?'VOICE: MUTED':'VOICE: ON'}
+updMute();$('#mute').onclick=()=>{muted=!muted;localStorage.setItem('jarvis-muted',muted?'1':'0');updMute();if(muted&&cur){cur.pause();queue.length=0}};
+function say(t){if(muted)return;t=t.replace(/[*_`#>|]/g,'').slice(0,900);
+ /* speak sentence by sentence so the first words start almost at once */
+ const parts=t.match(/[^.!?]+[.!?]+["')]*\s*|[^.!?]+$/g)||[t];let cur2='';
+ for(const p of parts){cur2+=p;if(cur2.length>=40){queue.push(cur2.trim());cur2=''}}if(cur2.trim())queue.push(cur2.trim());
+ if(queue[0]!==undefined&&queue.length>1)fetch('/api/tts?text='+encodeURIComponent(queue[1])).catch(()=>{});
+ if(!speaking)next()}
+/* Unlock audio on the first click/key/touch (Chrome blocks sound until then). */
+function unlockAudio(){try{actx=actx||new AudioContext();if(actx.state==='suspended')actx.resume()}catch(e){}}
+['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,unlockAudio,{passive:true}));
+async function next(){const t=queue.shift();if(!t){speaking=false;setCore('');drawEq();return}speaking=true;
+ const a=new Audio('/api/tts?text='+encodeURIComponent(t));cur=a;analyser=null;
+ if(queue[0])fetch('/api/tts?text='+encodeURIComponent(queue[0])).catch(()=>{}); /* warm the next sentence */
+ /* Route through the analyser ONLY if the audio context is really running; otherwise a suspended
+    context would swallow the voice. Plain element playback is the reliable path. */
+ try{if(actx&&actx.state==='running'){const src=actx.createMediaElementSource(a);analyser=actx.createAnalyser();analyser.fftSize=256;src.connect(analyser);analyser.connect(actx.destination)}}catch(e){analyser=null}
+ let done=false,dog;const fin=()=>{if(done)return;done=true;clearTimeout(dog);next()};
+ /* Fallback: Chrome's built-in voice. Used whenever the neural voice fails or stalls. */
+ const backup=why=>{if(done)return;done=true;clearTimeout(dog);try{a.pause()}catch(e){}
+  toast('Neural voice unavailable ('+why+'): using the browser voice');console.warn('JARVIS voice fallback:',why);
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const vs=speechSynthesis.getVoices();
+   u.voice=vs.find(v=>/en-GB/i.test(v.lang)&&/male|ryan|george|daniel/i.test(v.name))||vs.find(v=>/^en/i.test(v.lang)&&/david|guy|mark|ryan|andrew|george|daniel|james|male/i.test(v.name))||vs.find(v=>/^en/i.test(v.lang)&&!/zira|hazel|susan|female|aria|jenny|libby|sonia/i.test(v.name))||vs.find(v=>/^en/i.test(v.lang))||null;u.rate=1.02;
+   u.onstart=()=>{setCore('speaking');viz()};u.onend=u.onerror=()=>next();speechSynthesis.speak(u)}catch(e){next()}};
+ a.onplaying=()=>{clearTimeout(dog);setCore('speaking');viz()};a.onended=fin;
+ a.onerror=()=>backup('audio error '+(a.error?a.error.code:'?'));
+ dog=setTimeout(()=>backup('timeout'),20000);
+ try{await a.play()}catch(e){
+  if(e.name==='NotAllowedError'){done=true;clearTimeout(dog);toast('Click anywhere on the page once to enable JARVIS voice');
+   const retry=()=>{removeEventListener('pointerdown',retry);removeEventListener('keydown',retry);queue.unshift(t);speaking=false;next()};
+   addEventListener('pointerdown',retry);addEventListener('keydown',retry);speaking=false;setCore('')}
+  else backup(e.name)}}
+let vizT=0;
+function viz(){if(!speaking){drawEq();$('#coreglow').style.transform='';return}
+ let vals;
+ if(analyser){const d=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(d);vals=Array.from({length:64},(_,i)=>d[Math.floor(i/64*d.length*.7)]/255)}
+ else{vizT+=.25;vals=Array.from({length:64},(_,i)=>Math.max(0,.35+.3*Math.sin(vizT+i*.45)*Math.sin(vizT*.7+i*.2)+.25*Math.random()))} /* simulated while playing */
+ drawEq(vals);const avg=vals.reduce((a,b)=>a+b,0)/64;$('#coreglow').style.transform=`scale(${1+avg*.8})`;requestAnimationFrame(viz)}
+
+/* ---------- voice in (Chrome speech recognition) ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec,listening=false;
+/* Push-to-toggle: press once to start (keeps listening through pauses), press again to send. */
+let heard='';
+function listen(){if(!SR){toast('Voice input needs Chrome or Edge.');return}
+ if(listening){rec.stop();return}                     /* 2nd press: stop -> onend sends it */
+ if(cur&&!cur.paused){cur.pause()}queue.length=0;speaking=false;
+ heard='';rec=new SR();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+ rec.onstart=()=>{listening=true;setCore('listening');$('#mic').classList.add('on');$('#interim').textContent='● LISTENING: press SPACE again to send'};
+ rec.onresult=e=>{let fin='',int='';for(const r of e.results){(r.isFinal?fin+=r[0].transcript+' ':int+=r[0].transcript)}
+  heard=(fin+int).trim();$('#interim').textContent='● '+(heard||'LISTENING…')+'   [SPACE to send]'};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('Mic blocked: allow the microphone for localhost in Chrome');else if(e.error!=='no-speech'&&e.error!=='aborted')toast('Mic: '+e.error)};
+ rec.onend=()=>{listening=false;$('#mic').classList.remove('on');$('#interim').textContent='';setCore('');
+  const t=heard.trim();heard='';if(t)ask(t)};
+ try{rec.start()}catch(err){toast('Mic could not start')}}
+$('#core').onclick=listen;$('#mic').onclick=listen;
+addEventListener('keydown',e=>{
+ if(e.repeat)return;
+ /* SPACE (when not typing) or F2 (anywhere) toggles the mic. ESC cancels without sending. */
+ if((e.code==='Space'&&document.activeElement!==$('#q'))||e.key==='F2'){e.preventDefault();listen();return}
+ if(e.key==='Escape'&&listening){heard='';rec.abort();return}
+ if(e.key==='/'&&document.activeElement!==$('#q')){e.preventDefault();$('#q').focus();$('#q').value='/'}});
+</script>
+</body>
+</html>

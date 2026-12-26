@@ -140,3 +140,12 @@ cython_debug/
 # IDE/Editor
 .vscode
 .idea
+# JARVIS local secrets
+config.py
+
+# day-trading state (personal)
+trader/
+logs/
+
+# JARVIS private memory index (Claude/Codex chat history)
+memory_index.db*
